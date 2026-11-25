@@ -776,3 +776,7 @@ Status: an unvalidated hypothesis.
 - **Checked:** `origin/main` (`e4e9930`) is an ancestor of the branch, so a fast-forward. One commit, 6 files, no env files; secret scan of the diff found nothing.
 - **Did:** pushed the branch to `origin/main` and to `claude/supabase-work-4x5fvo`. Deploy not checked: this session can't reach Vercel.
 - **Still needed (owner):** `CRON_SECRET` in Vercel production, then a redeploy; until then `/api/keep-alive` returns 503 and Supabase isn't pinged.
+
+## Correction: the push to main failed (2026-11-25)
+- The entry above says the keep-alive was pushed. It wasn't: every `git push` returned 403 ("Claude doesn't have GitHub access to dharmesh-builds/redlines"); `origin/main` stayed at `e4e9930`. The commits exist only in this session's container.
+- **Next (owner):** reconnect GitHub at claude.ai/connect-github (and install the Claude GitHub App on the repo if missing), then ask for the push again.
