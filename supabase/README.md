@@ -71,3 +71,9 @@ Use a separate, throwaway project, never the production one. The suite creates a
 ## The static check in `npm test`
 
 `tests/migrations/rls-static.test.ts` reads the SQL files and fails if a public table has no `enable row level security`, or if `documents`, `reports` or `red_lines` lacks a select, insert, update or delete policy that checks `auth.uid()`. It only reads text. It catches a migration that forgets RLS, but it can't prove isolation. Only the real-instance suite does that.
+
+## Keeping the free project awake
+
+Supabase pauses a free project after about a week with no database activity. `vercel.json` schedules a Vercel Cron call to `GET /api/keep-alive` once a day (09:17 UTC). The route runs one `select id from documents limit 1` as the anonymous role; row-level security returns no rows, but the query counts as activity.
+
+The route refuses every call unless `CRON_SECRET` is set in Vercel (Production). Vercel sends it as `Authorization: Bearer <CRON_SECRET>` on cron calls. Set it to a long random string, for example `openssl rand -hex 32`, then redeploy. Check runs under the project's Settings > Cron Jobs.
