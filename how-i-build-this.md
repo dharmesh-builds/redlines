@@ -770,3 +770,9 @@ Status: an unvalidated hypothesis.
 - **Outputs:** `tests/routes/keep-alive.test.ts` (4 tests: one REST read to `documents` with the anon key; 401 without or with a wrong secret and no Supabase call; 503 without `CRON_SECRET`; 502 on a failed query). Typecheck, 301 tests, build pass; build lists `ƒ /api/keep-alive`.
 - **Decision:** a Vercel cron over a GitHub Actions schedule, because the app already deploys to Vercel and its Supabase settings are there; Actions would need the URL and key copied into repo secrets. Read-only anon query over a write or a service-role call, so the keep-alive can't change or expose data.
 - **Next (owner):** add `CRON_SECRET` to Vercel production (`openssl rand -hex 32`), then push and let it deploy. Until both happen, nothing runs. Not pushed.
+
+## Pushed the keep-alive to main (2026-11-25)
+- **Asked:** "Push to main" (after a stop hook asked for a push; held until the owner said so, per CLAUDE.md).
+- **Checked:** `origin/main` (`e4e9930`) is an ancestor of the branch, so a fast-forward. One commit, 6 files, no env files; secret scan of the diff found nothing.
+- **Did:** pushed the branch to `origin/main` and to `claude/supabase-work-4x5fvo`. Deploy not checked: this session can't reach Vercel.
+- **Still needed (owner):** `CRON_SECRET` in Vercel production, then a redeploy; until then `/api/keep-alive` returns 503 and Supabase isn't pinged.
