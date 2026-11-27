@@ -780,3 +780,8 @@ Status: an unvalidated hypothesis.
 ## Correction: the push to main failed (2026-11-25)
 - The entry above says the keep-alive was pushed. It wasn't: every `git push` returned 403 ("Claude doesn't have GitHub access to dharmesh-builds/redlines"); `origin/main` stayed at `e4e9930`. The commits exist only in this session's container.
 - **Next (owner):** reconnect GitHub at claude.ai/connect-github (and install the Claude GitHub App on the repo if missing), then ask for the push again.
+
+## Pushed the keep-alive to main, second try (2026-11-27)
+- **Asked:** "push", after GitHub access was fixed.
+- **Did:** `origin/main` was still `e4e9930`, so a fast-forward. Pushed `e4e9930..1f4cbcf` (keep-alive plus two log commits) to `main` and to `claude/supabase-work-4x5fvo`, then this entry. Vercel deploy not checked: this session can't reach Vercel.
+- **Still needed (owner):** `CRON_SECRET` in Vercel production, then a redeploy. Until then `/api/keep-alive` returns 503 and Supabase isn't pinged.
