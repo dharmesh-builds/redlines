@@ -8,6 +8,7 @@ Redline stores three per-user tables: `documents`, `reports` and `red_lines`. Ev
 | --- | --- |
 | `migrations/20261118000100_documents_reports.sql` | `documents` and `reports` tables, RLS, policies |
 | `migrations/20261118000200_red_lines.sql` | `red_lines` table, RLS, policies |
+| `migrations/20261212000100_keep_alive.sql` | one-row `keep_alive` heartbeat table (RLS on, no policies) and the `keep_alive()` / `last_keep_alive()` functions the daily cron uses |
 | `seed.sql` | **Test-only.** A read-only function the isolation suite uses to check RLS flags. Never apply it to production. |
 | `config.toml` | Settings for the local stack (`npx supabase start`). Not used by a hosted project. |
 
@@ -15,7 +16,7 @@ Redline stores three per-user tables: `documents`, `reports` and `red_lines`. Ev
 
 Run them in filename order. Each one runs once.
 
-**Option A, dashboard.** Open the project, go to SQL Editor, paste the contents of `migrations/20261118000100_documents_reports.sql` and run it. Then do the same with `migrations/20261118000200_red_lines.sql`. Don't paste `seed.sql`.
+**Option A, dashboard.** Open the project, go to SQL Editor, paste the contents of `migrations/20261118000100_documents_reports.sql` and run it. Then do the same with `migrations/20261118000200_red_lines.sql`, then `migrations/20261212000100_keep_alive.sql`. Don't paste `seed.sql`.
 
 **Option B, CLI.**
 
@@ -74,6 +75,19 @@ Use a separate, throwaway project, never the production one. The suite creates a
 
 ## Keeping the free project awake
 
-Supabase pauses a free project after about a week with no database activity. `vercel.json` schedules a Vercel Cron call to `GET /api/keep-alive` once a day (09:17 UTC). The route runs one `select id from documents limit 1` as the anonymous role; row-level security returns no rows, but the query counts as activity.
+Supabase pauses a free project after about a week without enough database activity. `vercel.json` schedules a Vercel Cron call to `GET /api/keep-alive` once a day (09:17 UTC, within that hour on Hobby).
 
-The route refuses every call unless `CRON_SECRET` is set in Vercel (Production). Vercel sends it as `Authorization: Bearer <CRON_SECRET>` on cron calls. Set it to a long random string, for example `openssl rand -hex 32`, then redeploy. Check runs under the project's Settings > Cron Jobs.
+The route calls `public.keep_alive()` (`migrations/20261212000100_keep_alive.sql`), which writes one heartbeat row. A write is unambiguous database activity, and the row's time proves the cron ran. The table holds no user data, has RLS on and no policies; only the two functions can touch it. Until that migration is applied, the route falls back to an anonymous read of `documents` (RLS returns no rows) and reports `"mode":"read"`.
+
+Each call logs one line (`{"route":"keep-alive","status":200,"mode":"write",...}`) in Vercel's runtime logs.
+
+**Check that it runs**, from anywhere, with the anon key:
+
+```sh
+curl -s -X POST "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/rpc/last_keep_alive" \
+  -H "apikey: $NEXT_PUBLIC_SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}'
+```
+
+It returns the time of the last ping. Older than a day means the cron didn't run.
+
+The route refuses every call unless `CRON_SECRET` is set in Vercel (Production). Vercel sends it as `Authorization: Bearer <CRON_SECRET>` on cron calls. Set it to a long random string, for example `openssl rand -hex 32`, then redeploy. Runs are listed under the project's Settings > Cron Jobs.
