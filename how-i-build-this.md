@@ -809,3 +809,11 @@ Status: an unvalidated hypothesis.
 - **Checked first:** in production, `last_keep_alive()` returns 200 with `2026-12-12T14:46:10Z`, and `keep_alive` read directly returns `[]` (RLS, no policies), so the migration is live.
 - **Did:** pushed `956ea6e..f8f5663` to `main` and the session branch. New build ID on the live site at 04:17 UTC, about 30 s later; `/api/keep-alive` still 401 without the secret; `/`, `/sign-in`, `/analyze` 200; signed-out `/api/red-lines` 401.
 - **Next:** a check is scheduled after today's 09:17 UTC cron: `last_keep_alive()` should show today's time. If it still shows Dec 12, Vercel isn't firing the cron.
+
+## Vercel cron didn't write; GitHub Actions backup and monitor (2026-12-13)
+- **Asked (owner, via their other session):** "do whatever it takes to monitor n fix, keep the database unpaused"; ask before any push to main. That session saw no cron run in Vercel's logs since 09:00 UTC and no heartbeat at 09:45.
+- **Found:** `last_keep_alive()` still `2026-12-12T14:46:10Z` (the migration test ping) at 09:47 UTC. On Hobby, a `17 9 * * *` cron may fire any time 09:00–09:59, so watching until 10:01 before calling it missed.
+- **Can't see from here:** Vercel's cron list, settings or logs (no token; GitHub Actions API paths are also blocked by the session proxy, so repo secrets can't be set from here).
+- **Did:** `.github/workflows/keep-supabase-awake.yml`, daily at 21:43 UTC plus manual runs, independent of Vercel. It reads `last_keep_alive()`; older than 20 h means Vercel missed that day. It then writes a heartbeat via `keep_alive()` regardless, and fails the run if Vercel missed, so GitHub emails the owner. URL in the file; the anon key comes from repo secret `SUPABASE_ANON_KEY`, and a missing secret fails loudly. `permissions: {}`. README section added.
+- **Checked:** YAML parses; the check step, run here against production, printed "Last heartbeat: 2026-12-12T14:46…, Age: 19 h", not flagged. The write step is the same request the route makes, already proven by the migration test ping.
+- **Needs (owner):** approve the push to main; add the `SUPABASE_ANON_KEY` secret; run the workflow once from the Actions tab.

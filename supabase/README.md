@@ -90,4 +90,6 @@ curl -s -X POST "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/rpc/last_keep_alive" \
 
 It returns the time of the last ping. Older than a day means the cron didn't run.
 
+**Backup and monitor: GitHub Actions.** `.github/workflows/keep-supabase-awake.yml` runs daily at 21:43 UTC, independent of Vercel. It first reads `last_keep_alive()`: if the last heartbeat is more than 20 hours old, Vercel's cron missed that day. It then writes a heartbeat itself, so the database stays awake either way, and finally fails the run when Vercel missed, so GitHub emails the repo owner. It needs one repository secret, `SUPABASE_ANON_KEY` (Settings > Secrets and variables > Actions), set to the same anon key as `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Run it once by hand from the Actions tab to check it. GitHub turns off scheduled workflows in a public repo after 60 days without a commit; re-enable it there if that happens.
+
 The route refuses every call unless `CRON_SECRET` is set in Vercel (Production). Vercel sends it as `Authorization: Bearer <CRON_SECRET>` on cron calls. Set it to a long random string, for example `openssl rand -hex 32`, then redeploy. Runs are listed under the project's Settings > Cron Jobs.

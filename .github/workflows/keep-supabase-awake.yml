@@ -1,0 +1,71 @@
+# Backup for the Vercel cron in vercel.json, and a monitor for it.
+#
+# A free Supabase project pauses after a week without enough database
+# activity. Vercel calls /api/keep-alive once a day (some time in the 09:00 UTC
+# hour on Hobby), which writes a heartbeat row through public.keep_alive().
+# This job runs once a day at a different time and does two things:
+#   1. Checks when the last heartbeat was written. If it's older than 20 hours,
+#      Vercel's cron missed today's run, and the job will fail at the end so
+#      GitHub emails the repo owner.
+#   2. Writes a heartbeat itself, so the database gets activity even when
+#      Vercel's cron doesn't run.
+#
+# Needs one repository secret, SUPABASE_ANON_KEY: the project's anon
+# (publishable) key, the same value as NEXT_PUBLIC_SUPABASE_ANON_KEY on Vercel.
+# It's the key the browser already gets; RLS protects the data, and the two
+# functions it can call only touch the one-row keep_alive table.
+#
+# GitHub turns off scheduled workflows in a public repo after 60 days without
+# a commit. If that happens, re-enable it under Actions.
+
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "43 21 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  heartbeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: https://lejzoxpsosqfqazwwgfr.supabase.co
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - name: Check the secret is set
+        run: |
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Add the SUPABASE_ANON_KEY repository secret (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+      - name: Check when Vercel's cron last wrote a heartbeat
+        id: check
+        run: |
+          last=$(curl -sS --fail-with-body --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST "$SUPABASE_URL/rest/v1/rpc/last_keep_alive" \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}' | tr -d '"')
+          echo "Last heartbeat: ${last:-none}"
+          age=$(( $(date -u +%s) - $(date -u -d "${last:-1970-01-01T00:00:00Z}" +%s) ))
+          echo "Age: $(( age / 3600 )) h"
+          if [ "$age" -gt $(( 20 * 3600 )) ]; then
+            echo "::warning::No heartbeat in the last 20 hours: Vercel's keep-alive cron didn't run today. Check Vercel > Settings > Cron Jobs and the /api/keep-alive logs."
+            echo "missed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write a heartbeat
+        if: always() && steps.check.conclusion != 'skipped'
+        run: |
+          at=$(curl -sS --fail-with-body --retry 3 --retry-delay 20 --retry-all-errors \
+            -X POST "$SUPABASE_URL/rest/v1/rpc/keep_alive" \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}')
+          echo "Heartbeat written at $at"
+
+      - name: Fail if Vercel's cron missed today
+        if: steps.check.outputs.missed == 'true'
+        run: |
+          echo "::error::The database was kept awake by this job, but Vercel's cron didn't run today."
+          exit 1
