@@ -818,3 +818,9 @@ Status: an unvalidated hypothesis.
 - **Checked:** YAML parses; the check step, run here against production, printed "Last heartbeat: 2026-12-12T14:46…, Age: 19 h", not flagged. The write step is the same request the route makes, already proven by the migration test ping.
 - **Needs (owner):** approve the push to main; add the `SUPABASE_ANON_KEY` secret; run the workflow once from the Actions tab.
 - **Update, 09:50 UTC:** the Vercel cron fired: `last_keep_alive()` went from `2026-12-12T14:46:10Z` to `2026-12-13T09:49:14Z`. So the cron is registered, fires (late in the hour, as Hobby allows), authenticates, and writes to the database. The 09:45 look was simply before it ran. Cancelled the 10:05 UTC check as redundant. The GitHub Actions job stays as backup and monitor, not yet pushed.
+
+## Pushed the GitHub Actions backup (2026-12-15)
+- **Asked:** "Push" (in this session, after the relayed approval arrived without context).
+- **Did:** pushed `9ba2815..358c6d5` to `main` and the session branch. Secret scan of the diff: clean. The workflow file went through, so the token can write workflows.
+- **Verified with the Vercel and Supabase connectors (now available here):** production deploy `dpl_CLTXX67xBCFZeY6xYWw4nHrnMDtB` of `358c6d5` READY, aliased to `redlines-seven.vercel.app`. Supabase `supabase-gray-ferry` is ACTIVE_HEALTHY. `last_keep_alive()` = `2026-12-15T09:49:15Z`: the Vercel cron wrote today, as on Dec 13 (`09:49:14Z`). The deployment API response doesn't include the cron list; the daily heartbeat is the proof it fires.
+- **Still needed (owner):** repo secret `SUPABASE_ANON_KEY`, then one manual run of "Keep Supabase awake" from the Actions tab. Until the secret exists, the scheduled run fails at its first step, and GitHub emails about it.
